@@ -8,4 +8,6 @@ wheels/
 
 # Virtual environments
 .venv
-./MVTec_AD_dataset
+
+#Dataset
+MVTec_AD_dataset/
