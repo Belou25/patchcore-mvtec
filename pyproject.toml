@@ -1,10 +1,14 @@
 [project]
-name = "anomaly-detection"
+name = "patchcore-mvtec"
 version = "0.1.0"
-description = "Add your description here"
+description = "Réimplémentation de PatchCore sur MVTec AD, comparaison ResNet / DINOv2, API et interface de contrôle"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "fastapi>=0.115",
+    "python-multipart>=0.0.9",
+    "uvicorn>=0.30",
+    "streamlit>=1.45",
     "matplotlib>=3.11.2",
     "pandas>=3.1.2",
     "scikit-learn>=1.9.1",

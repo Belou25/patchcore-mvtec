@@ -11,3 +11,8 @@ wheels/
 
 #Dataset
 MVTec_AD_dataset/
+
+# Résultats et modèles (fichiers lourds, régénérables)
+results/*.pt
+models/
+*.pt
