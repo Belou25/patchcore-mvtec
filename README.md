@@ -24,23 +24,23 @@ Enfin, **DINOv2-S** (ViT auto-supervisé) remplace le ResNet comme extracteur, e
 
 | Catégorie | GlobalKNN 224 | PatchKNN 224 | PatchCore 224 | **PatchCore 320** | DINOv2 448 | DINOv2 560 |
 |---|---|---|---|---|---|---|
-| bottle | 0.989 | 1.000 | 1.000 | 1.000 | 1.000 | DINO560_bottle |
-| cable | 0.814 | 0.998 | 0.995 | 0.986 | 0.972 | DINO560_cable |
-| capsule | 0.897 | 0.985 | 0.984 | 0.993 | 0.965 | DINO560_capsule |
-| carpet | 0.582 | 0.996 | 0.997 | 0.997 | 0.998 | DINO560_carpet |
-| grid | 0.558 | 0.984 | 0.980 | 0.988 | 1.000 | DINO560_grid |
-| hazelnut | 0.912 | 1.000 | 1.000 | 1.000 | 0.997 | DINO560_hazelnut |
-| leather | 0.760 | 1.000 | 1.000 | 1.000 | 1.000 | DINO560_leather |
-| metal_nut | 0.815 | 0.997 | 0.994 | 1.000 | 0.998 | DINO560_metal_nut |
-| pill | 0.945 | 0.942 | 0.945 | 0.957 | 0.983 | DINO560_pill |
-| screw | 0.594 | 0.940 | 0.922 | 0.983 | 0.897 | DINO560_screw |
-| tile | 0.955 | 1.000 | 1.000 | 0.999 | 1.000 | DINO560_tile |
-| toothbrush | 0.964 | 0.936 | 0.936 | 0.942 | 0.975 | DINO560_toothbrush |
-| transistor | 0.890 | 1.000 | 1.000 | 0.998 | 0.960 | DINO560_transistor |
-| wood | 0.658 | 0.989 | 0.986 | 0.988 | 1.000 | DINO560_wood |
-| zipper | 0.944 | 0.983 | 0.982 | 0.990 | 0.987 | DINO560_zipper |
-| **Moyenne** | **0.818** | **0.983** | **0.981** | **0.988** | **0.982** | **DINO560_mean** |
-| AUROC pixel moyenne | – | 0.979 | 0.980 | 0.983 | – | DINO560_pixel |
+| bottle | 0.989 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| cable | 0.814 | 0.998 | 0.995 | 0.986 | 0.972 | 0.970 |
+| capsule | 0.897 | 0.985 | 0.984 | 0.993 | 0.965 | 0.984 |
+| carpet | 0.582 | 0.996 | 0.997 | 0.997 | 0.998 | 0.996 |
+| grid | 0.558 | 0.984 | 0.980 | 0.988 | 1.000 | 1.000 |
+| hazelnut | 0.912 | 1.000 | 1.000 | 1.000 | 0.997 | 1.000 |
+| leather | 0.760 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| metal_nut | 0.815 | 0.997 | 0.994 | 1.000 | 0.998 | 1.000 |
+| pill | 0.945 | 0.942 | 0.945 | 0.957 | 0.983 | 0.983 |
+| screw | 0.594 | 0.940 | 0.922 | 0.983 | 0.897 | 0.912 |
+| tile | 0.955 | 1.000 | 1.000 | 0.999 | 1.000 | 1.000 |
+| toothbrush | 0.964 | 0.936 | 0.936 | 0.942 | 0.975 | 0.975 |
+| transistor | 0.890 | 1.000 | 1.000 | 0.998 | 0.960 | 0.969 |
+| wood | 0.658 | 0.989 | 0.986 | 0.988 | 1.000 | 0.998 |
+| zipper | 0.944 | 0.983 | 0.982 | 0.990 | 0.987 | 0.991 |
+| **Moyenne** | **0.818** | **0.983** | **0.981** | **0.988** | **0.982** | **0.985** |
+| AUROC pixel moyenne | – | 0.979 | 0.980 | 0.983 | – | – |
 
 Images redimensionnées sans crop (un crop central coupait un défaut de `grid`). Les nombres après le nom de la méthode sont la résolution d'entrée.
 
@@ -48,6 +48,7 @@ Images redimensionnées sans crop (un crop central coupait un défaut de `grid`)
 - **Passer aux patchs fait tout** : de 0,818 à 0,983. Un défaut local est invisible dans une moyenne globale, surtout sur les textures (carpet : 0,58 → 1,00).
 - **Le coreset garde la performance avec une banque 10 fois plus petite** (0,983 → 0,981 à 224), donc une recherche plus rapide à l'inférence. En contrepartie, sa construction allonge l'entraînement : de 6 s à 7 min par catégorie selon la taille de la banque, sur une RTX 3070.
 - **La résolution aide les petits défauts** : de 224 à 320, screw passe de 0,922 à 0,983.
+- **À grille égale (40 × 40), DINOv2 reste 0,3 point sous ResNet (0,985 contre 0,988)**, mais l'écart vient presque entièrement de screw (0,912 contre 0,983) : hors screw, DINOv2 fait 0,990 contre 0,989.
 - **DINOv2 et ResNet ne gagnent pas sur les mêmes catégories.** DINOv2 est parfait sur les textures à variabilité naturelle (grid, wood), là où ResNet lève le plus de fausses alarmes. Il est moins bon sur les objets dont l'orientation varie (screw) et sur les défauts fins. En peu d'exemples, il atteint déjà 0,995 en moyenne sur les textures avec une seule image saine.
 
 ### Ce que l'AUROC ne dit pas : les fausses alarmes
