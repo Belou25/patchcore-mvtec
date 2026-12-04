@@ -11,3 +11,6 @@ wheels/
 
 #Dataset
 MVTec_AD_dataset/
+
+#Results
+results/
