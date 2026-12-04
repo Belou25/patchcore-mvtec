@@ -104,11 +104,13 @@ curl -F "file=@piece.png" http://localhost:8000/predict
 # -> {"score": ..., "decision": "OK" | "À REVOIR" | "DÉFAUT", "thresholds": {...}, "inference_ms": ..., "heatmap_png_base64": "..."}
 ```
 
-**Interface d'aide au contrôle** (Streamlit) : on dépose des images, on voit le score, la décision et les zones suspectes.
+**Interface d'aide au contrôle** (Streamlit) : on choisit des images dans la galerie du test de MVTec AD, ou on dépose les siennes, et on voit le score, la décision, les zones suspectes et, pour la galerie, le défaut réel.
 
 ```bash
-streamlit run app.py
+MVTEC_ROOT=/chemin/vers/MVTec_AD_dataset streamlit run app.py
 ```
+
+Sur une machine distante, ouvrir l'interface depuis son ordinateur avec un tunnel SSH : `ssh -L 8501:localhost:8501 utilisateur@machine`, puis http://localhost:8501.
 
 Les seuils de la zone grise sont calculés sur le test de MVTec AD, ce qui convient à une démo. En production, ils se fixeraient sur un lot de validation séparé, avec le responsable qualité.
 
