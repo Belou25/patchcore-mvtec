@@ -5,7 +5,7 @@ du test de MVTec AD ou depuis son ordinateur. Pour chaque image : décision, sco
 et, pour la galerie, le défaut réel.
 
 Lancement (depuis la racine du dépôt) :
-    MVTEC_ROOT=/chemin/vers/MVTec_AD_dataset streamlit run app/streamlit_app.py
+uv run streamlit run app/streamlit_app.py --server.headless true
 """
 import os
 import sys
