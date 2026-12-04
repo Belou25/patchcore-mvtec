@@ -72,60 +72,90 @@ L'AUROC mesure un classement, sans seuil. Sur une ligne, il faut un seuil. Le ta
 
 Avec 98,8 % d'AUROC moyenne, une catégorie peut quand même rejeter plus de la moitié des pièces saines si l'on ne veut rater aucun défaut : le seuil est dicté par le défaut le moins visible. D'où la **zone grise** de l'interface : en dessous d'un seuil bas la pièce passe, au-dessus d'un seuil haut elle est rejetée, entre les deux un contrôleur décide.
 
+**ResNet et DINOv2 se complètent sur les fausses alarmes** (moyenne sur les 15 catégories) :
+
+| | FA @ rappel 100 % | FA @ rappel 99 % | FA @ rappel 95 % |
+|---|---|---|---|
+| PatchCore ResNet 320 | **20,5 %** | 18,2 % | **7,3 %** |
+| PatchCore DINOv2 560 | 27,4 % | **14,8 %** | 8,6 % |
+| Meilleur des deux par catégorie | 14,3 % | 10,4 % | 4,0 % |
+
+DINOv2 supprime les fausses alarmes des textures (grid : 57 % → 0 %, wood : 42 % → 5 %), mais en ajoute sur les objets à orientation variable (screw : 29 % → 71 %) et sur les anomalies de position (transistor : 2 % → 35 %). Ses mauvais scores à rappel 100 % viennent souvent d'un seul défaut très discret : sur zipper, une seule dent écrasée fait 88 % de fausses alarmes, contre 6 % à rappel 99 %.
+
 ### Limites observées
 
 - **Anomalies logiques** : deux câbles de la même couleur (`cable_swap`). Chaque zone est normale, c'est la combinaison qui est fausse : une méthode par patchs locaux la voit mal.
 - **Variabilité naturelle** : sur le bois, des veines normales mais rares sont signalées. La méthode détecte le rare, pas le défectueux.
 - **Acquisition** : reflets du cuivre, grille plus sombre. Ces fausses alarmes se traitent à la prise de vue (éclairage, positionnement), pas dans le modèle.
 
+### Pistes d'amélioration
+
+Détaillées dans la partie 8 du notebook, par cause :
+- **orientation variable** (screw) : recaler les pièces dans une pose de référence, ou ajouter des versions tournées des images saines à la banque ;
+- **anomalies logiques** (`cable_swap`, `misplaced`) : ajouter un score global de l'image au score par patch, ou des règles métier ;
+- **défauts isolés très discrets** : revoir avec le métier le rappel visé, monter en résolution ;
+- **textures et variabilité naturelle** : DINOv2, plus de pièces saines en banque, score agrégé sur les 1 % de patchs les plus anormaux ;
+- **transverse** : choisir l'extracteur par catégorie, calibrer les seuils sur un lot de validation séparé, boucler avec les opérateurs.
+
 ## Utilisation
 
 ```bash
-uv sync                                    # dépendances (Python 3.11+)
+uv sync                                  # dépendances + installation du package src/patchcore (Python 3.11+)
 export MVTEC_ROOT=/chemin/vers/MVTec_AD_dataset
 ```
 
 Le dataset se télécharge sur le [site de MVTec](https://www.mvtec.com/company/research/datasets/mvtec-ad). Il est sous licence CC BY-NC-SA 4.0 (usage non commercial) et n'est pas inclus dans ce dépôt.
 
-**Expériences** : le notebook `PatchCore.ipynb` reproduit toutes les étapes et tous les tableaux.
+**Expériences** : `notebooks/PatchCore.ipynb` reproduit toutes les étapes et tous les tableaux.
 
-**Construire un modèle pour une catégorie** (banque de mémoire + seuils de la zone grise) :
+**Exporter des modèles** (banque de mémoire + seuils de la zone grise, par catégorie). Plusieurs configurations peuvent être mises en file d'attente ; l'avancement et le temps restant s'affichent et sont écrits dans `models/export_log.txt`. Un modèle déjà exporté est sauté, donc une commande interrompue se relance sans tout refaire.
 
 ```bash
-python export_model.py --category metal_nut --image-size 320
-python export_model.py --category wood --backbone dinov2_vits14_reg --image-size 560
+python scripts/export_models.py --jobs wide_resnet50_2:320 dinov2_vits14_reg:560 --categories all
+# en arrière-plan, pour fermer la session :
+nohup python scripts/export_models.py --jobs wide_resnet50_2:320 dinov2_vits14_reg:560 > export.out 2>&1 &
+tail -f models/export_log.txt
 ```
 
-**API** (FastAPI) :
+Chaque modèle va dans `models/<backbone>_<taille>/<catégorie>.pt`, avec un `summary.csv` par configuration (AUROC, fausses alarmes, zone grise, temps).
+
+**Interface d'aide au contrôle** (Streamlit) : choisir un modèle, ou deux pour les comparer côte à côte, une catégorie, puis des images dans la galerie du test de MVTec AD ou depuis son ordinateur. Pour chaque image : décision, score, zones suspectes et défaut réel.
 
 ```bash
-MODEL_PATH=models/metal_nut_wide_resnet50_2_320.pt uvicorn api:app --port 8000
-curl -F "file=@piece.png" http://localhost:8000/predict
+streamlit run app/streamlit_app.py
+```
+
+Sur une machine distante : `ssh -L 8501:localhost:8501 utilisateur@machine`, puis http://localhost:8501.
+
+**API** (FastAPI), documentation interactive sur http://localhost:8000/docs :
+
+```bash
+uvicorn api.main:app --port 8000
+curl -F "file=@piece.png" "http://localhost:8000/predict?model=wide_resnet50_2_320&category=metal_nut"
 # -> {"score": ..., "decision": "OK" | "À REVOIR" | "DÉFAUT", "thresholds": {...}, "inference_ms": ..., "heatmap_png_base64": "..."}
 ```
 
-**Interface d'aide au contrôle** (Streamlit) : on choisit des images dans la galerie du test de MVTec AD, ou on dépose les siennes, et on voit le score, la décision, les zones suspectes et, pour la galerie, le défaut réel.
-
-```bash
-MVTEC_ROOT=/chemin/vers/MVTec_AD_dataset streamlit run app.py
-```
-
-Sur une machine distante, ouvrir l'interface depuis son ordinateur avec un tunnel SSH : `ssh -L 8501:localhost:8501 utilisateur@machine`, puis http://localhost:8501.
+**Tests** (faux dataset, réseau aléatoire : ni le dataset ni les poids ne sont nécessaires) : `pytest -q`
 
 Les seuils de la zone grise sont calculés sur le test de MVTec AD, ce qui convient à une démo. En production, ils se fixeraient sur un lot de validation séparé, avec le responsable qualité.
 
 ## Structure
 
-| Fichier | Rôle |
-|---|---|
-| `data.py` | Index des images, Dataset et DataLoaders par catégorie |
-| `model.py` | Extracteurs figés : WideResNet50 (ImageNet) et DINOv2 |
-| `methods.py` | GlobalKNN, PatchKNN, PatchCore (coreset, repondération, sauvegarde) |
-| `evaluate.py` | AUROC image et pixel, fausses alarmes à rappel fixé, zone grise, figures |
-| `export_model.py` | Construit et sauvegarde un modèle par catégorie |
-| `inference.py` | Chargement d'un modèle et analyse d'une image, partagés par l'API et l'interface |
-| `api.py`, `app.py` | API FastAPI et interface Streamlit |
-| `PatchCore.ipynb` | Toutes les expériences, avec une conclusion par partie |
+```
+├── src/patchcore/          package
+│   ├── data.py             index des images, Dataset et DataLoaders par catégorie
+│   ├── features.py         extracteurs figés : WideResNet50 (ImageNet) et DINOv2
+│   ├── methods.py          GlobalKNN, PatchKNN, PatchCore (coreset, repondération, sauvegarde)
+│   ├── evaluate.py         AUROC image et pixel, fausses alarmes, zone grise, figures
+│   └── inference.py        chargement des modèles et analyse d'une image
+├── notebooks/PatchCore.ipynb   toutes les expériences, une conclusion par partie
+├── scripts/export_models.py    export des modèles en file d'attente, avec suivi
+├── app/streamlit_app.py        interface d'aide au contrôle (comparaison de modèles)
+├── api/main.py                 API FastAPI
+├── tests/test_pipeline.py      test de bout en bout
+├── models/, results/           sorties (non versionnées)
+└── pyproject.toml
+```
 
 ## Références
 

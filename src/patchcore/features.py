@@ -64,3 +64,21 @@ class DinoV2Extractor(nn.Module):
         B, _, C = tokens.shape
         h, w = x.shape[-2] // self.patch, x.shape[-1] // self.patch
         return {"patch": tokens.permute(0, 2, 1).reshape(B, C, h, w)}
+
+
+def build_extractor(backbone, image_size, device="cuda"):
+    """Crée l'extracteur à partir de son nom : "wide_resnet50_2" ou un modèle DINOv2 ("dinov2_vits14_reg")."""
+    if backbone.startswith("dinov2"):
+        return DinoV2Extractor(name=backbone, image_size=image_size, device=device)
+    if backbone == FeatureExtractor.name:
+        return FeatureExtractor(device=device, image_size=image_size)
+    raise ValueError(f"backbone inconnu : {backbone}")
+
+
+def patchcore_settings(backbone):
+    """Réglages PatchCore propres à chaque extracteur.
+    ResNet : voisinage 3×3 et distance euclidienne, comme le papier.
+    DINOv2 : pas de voisinage (l'attention donne déjà le contexte) et distance cosinus, comme AnomalyDINO."""
+    if backbone.startswith("dinov2"):
+        return {"smooth": False, "normalize": True}
+    return {"smooth": True, "normalize": False}

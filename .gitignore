@@ -16,3 +16,8 @@ MVTec_AD_dataset/
 results/
 models/
 *.pt
+
+# Outils
+*.egg-info/
+.pytest_cache/
+export.out

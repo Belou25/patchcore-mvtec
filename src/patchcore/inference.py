@@ -1,6 +1,11 @@
-"""Chargement d'un modèle sauvegardé et analyse d'une image : partagé par l'API et l'interface."""
+"""Chargement des modèles sauvegardés et analyse d'une image : partagé par l'API et l'interface.
+
+Organisation des modèles : models/<backbone>_<taille>/<catégorie>.pt, construits par scripts/export_models.py.
+"""
 import base64
 import io
+from functools import lru_cache
+from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
@@ -9,19 +14,32 @@ import numpy as np
 import torch
 from PIL import Image
 
-from methods import PatchCore
-from model import DinoV2Extractor, FeatureExtractor
+from .features import build_extractor
+from .methods import PatchCore
+
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 
-def load_model(path, device=None):
-    """Recrée l'extracteur figé, puis charge la banque et les seuils sauvegardés par export_model.py."""
-    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+def list_models(models_dir="models"):
+    """{famille de modèles: [catégories disponibles]}, par exemple {"wide_resnet50_2_320": ["bottle", ...]}."""
+    out = {}
+    for d in sorted(Path(models_dir).glob("*")):
+        cats = sorted(p.stem for p in d.glob("*.pt"))
+        if d.is_dir() and cats:
+            out[d.name] = cats
+    return out
+
+
+@lru_cache(maxsize=4)
+def get_extractor(backbone, image_size, device=DEVICE):
+    """Un seul extracteur par (backbone, taille), partagé par toutes les catégories."""
+    return build_extractor(backbone, image_size, device)
+
+
+def load_model(path, device=DEVICE):
+    """Recrée l'extracteur figé, puis charge la banque et les seuils sauvegardés."""
     ckpt = torch.load(path, map_location="cpu", weights_only=False)
-    size = ckpt["config"]["image_size"]
-    if ckpt["backbone"].startswith("dinov2"):
-        extractor = DinoV2Extractor(name=ckpt["backbone"], image_size=size, device=device)
-    else:
-        extractor = FeatureExtractor(device=device, image_size=size)
+    extractor = get_extractor(ckpt["backbone"], ckpt["config"]["image_size"], device)
     model, ckpt = PatchCore.load(path, extractor)
     return model, ckpt
 
